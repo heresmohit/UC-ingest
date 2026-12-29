@@ -16,6 +16,8 @@ import {
 } from "../src/lib/blr-today.js";
 import { mergeCustomEvents } from "../src/lib/merge.js";
 import { applyD1Overrides } from "../src/lib/d1-overrides.js";
+import { planSyncUpserts } from "../src/sync-d1.js";
+import { districtSlugFromUrl, expandDistrictShows } from "../src/lib/district.js";
 
 async function runTests() {
   console.log("=== Running Ingestion & Schema Tests ===\n");
@@ -239,6 +241,163 @@ async function runTests() {
   const overridesResult = await applyD1Overrides(sampleEvents, "improvlore");
   assert.ok(Array.isArray(overridesResult), "applyD1Overrides must return array");
   console.log("  ✓ D1 overrides handling verified.");
+
+  // ----------------------------------------------------
+  // Test 8: D1 Sync Matching & Recurring Slug Collisions
+  // ----------------------------------------------------
+  console.log("Test 8: Verify D1 sync avoids collisions with past recurring events...");
+  const nowMs = Date.parse("2026-12-29T14:00:00.000Z");
+  const existingD1Rows = [
+    {
+      slug: "make-an-improv-song-musical-improv-jam-by-improv-lore",
+      normalized_title: "make an improv song musical improv jam by improv lore",
+      display_enabled: 1,
+      display_event_starts_at: "2026-08-19T14:30:00.000Z",
+      ingested_title: "Make an Improv Song: Musical Improv Jam by Improv Lore",
+      ingested_event_starts_at: "2026-08-19T14:30:00.000Z",
+      ingested_tags: '["UC","jam"]',
+    },
+    {
+      slug: "whimsical-wednesday-with-improv-lore",
+      normalized_title: "whimsical wednesday with improv lore",
+      display_enabled: 1,
+      display_event_starts_at: "2026-12-30T14:30:00.000Z",
+      ingested_title: "Whimsical Wednesday with Improv Lore",
+      ingested_event_starts_at: "2026-12-30T14:30:00.000Z",
+      ingested_tags: '["UC","jam"]',
+    },
+    {
+      slug: "and-then-an-improv-show-by-improv-lore-jul26-2026-20260802",
+      normalized_title: "and then an improv show by improv lore",
+      display_enabled: 1,
+      display_event_starts_at: "2027-01-03T13:30:00.000Z",
+      ingested_title: "And Then?: An Improv Show by Improv Lore",
+      ingested_event_starts_at: "2027-01-03T13:30:00.000Z",
+      ingested_tags: '["UC","show"]',
+    },
+  ];
+  const incomingEvents = [
+    {
+      // Bare slug colliding with a past row MUST insert a new date-stamped row
+      slug: "make-an-improv-song-musical-improv-jam-by-improv-lore",
+      title: "Make an Improv Song: Musical Improv Jam by Improv Lore",
+      event_starts_at: "2027-01-09T09:30:00.000Z",
+      tags: ["UC", "jam"],
+    },
+    {
+      // Date-stamped slug matching same title+date with changed URL MUST update existing bare row
+      slug: "whimsical-wednesday-with-improv-lore-20261230",
+      title: "Whimsical Wednesday with Improv Lore",
+      event_starts_at: "2026-12-30T14:30:00.000Z",
+      url: "https://district.in/whimsical-wednesday-with-improv-lore/event",
+      tags: ["UC", "jam"],
+    },
+    {
+      // Matches recycled row with identical fields -> MUST NOT insert a duplicate
+      slug: "and-then-an-improv-show-by-improv-lore-20270103",
+      title: "And Then?: An Improv Show by Improv Lore",
+      event_starts_at: "2027-01-03T13:30:00.000Z",
+      tags: ["UC", "show"],
+    },
+  ];
+  const planned = planSyncUpserts(incomingEvents, existingD1Rows, { nowMs });
+  const songPlan = planned.find((p) => p.event.title.includes("Make an Improv Song"));
+  assert.ok(songPlan, "New recurring occurrence must be planned for sync");
+  assert.equal(songPlan.action, "insert", "Past row collision must insert a new row");
+  assert.equal(
+    songPlan.targetSlug,
+    "make-an-improv-song-musical-improv-jam-by-improv-lore-20270109",
+    "Colliding bare slug must get a date stamp"
+  );
+  const whimsyPlan = planned.find((p) => p.event.title.includes("Whimsical Wednesday"));
+  assert.ok(whimsyPlan, "Changed matching event must be planned for update");
+  assert.equal(whimsyPlan.action, "update", "Matching title+date must update existing row");
+  assert.equal(whimsyPlan.targetSlug, "whimsical-wednesday-with-improv-lore");
+  const andThenPlan = planned.find((p) => p.event.title.includes("And Then?"));
+  assert.equal(andThenPlan, undefined, "Unchanged matching title+date must be skipped (no duplicate)");
+
+  // Date-stamped slugs on extracted blr.today events
+  for (const ev of extracted) {
+    const stamp = ev.event_starts_at.slice(0, 10).replace(/-/g, "");
+    assert.ok(ev.slug.includes(stamp), `Extracted slug should include date stamp ${stamp}: ${ev.slug}`);
+  }
+  console.log("  ✓ D1 sync collision protection & date-stamped slugs verified.");
+
+  // ----------------------------------------------------
+  // Test 9: District Multi-Date Show Expansion
+  // ----------------------------------------------------
+  console.log("Test 9: Verify District multi-date show expansion...");
+  assert.equal(
+    districtSlugFromUrl("https://district.in/the-silliest-show-tonight-by-improv-lore/event"),
+    "the-silliest-show-tonight-by-improv-lore"
+  );
+  assert.equal(
+    districtSlugFromUrl("https://www.district.in/events/silliest-show-buy-tickets"),
+    "silliest-show"
+  );
+  const mockDistrictFetch = async (slug) => {
+    if (slug === "the-silliest-show-tonight-by-improv-lore") {
+      return {
+        name: "The Silliest Show Tonight by Improv Lore",
+        venue: {
+          name: "Underline Center",
+          shows: [
+            { start_utc_timestamp: 1798817400, end_utc_timestamp: 1798822800, is_hidden: false }, // 2027-01-01
+            { start_utc_timestamp: 1799422200, end_utc_timestamp: 1799427600, is_hidden: false }, // 2027-01-08
+            { start_utc_timestamp: 1800027000, end_utc_timestamp: 1800032400, is_hidden: true },  // hidden
+          ],
+        },
+      };
+    }
+    if (slug === "make-friends-with-the-stage-open-stage-jam-by-improv-lore-may1-2026") {
+      return {
+        name: "Make Friends with the Stage: Open Stage Jam by Improv Lore",
+        description: "<p>Step on stage and play!</p>",
+        venue: {
+          name: "Underline Center",
+          shows: [
+            { start_utc_timestamp: 1799850600, end_utc_timestamp: 1799857800, is_hidden: false }, // 2027-01-13
+          ],
+        },
+      };
+    }
+    return null;
+  };
+  const expanded = await expandDistrictShows(
+    [
+      {
+        title: "The Silliest Show Tonight by Improv Lore",
+        event_starts_at: "2027-01-01T15:30:00.000Z",
+        event_ends_at: "2027-01-01T17:00:00.000Z",
+        url: "https://district.in/the-silliest-show-tonight-by-improv-lore/event",
+        learn_more: "https://underline.center/t/the-silliest-show-tonight-by-improv-lore/678",
+        slug: "the-silliest-show-tonight-by-improv-lore-20270101",
+        tags: ["UC", "show"],
+      },
+    ],
+    {
+      extraTemplates: [
+        {
+          title: "Make Friends with the Stage - All Play No Work by Improv Lore",
+          url: "https://district.in/make-friends-with-the-stage-open-stage-jam-by-improv-lore-may1-2026/event",
+        },
+      ],
+      fetchEvent: mockDistrictFetch,
+      nowMs: Date.parse("2026-12-29T14:00:00.000Z"),
+    }
+  );
+  assert.equal(expanded.length, 3, "Must keep Jan 1, add Jan 8 + Jan 13, skip hidden Jan 15");
+  assert.equal(expanded[0].event_starts_at, "2027-01-01T15:30:00.000Z");
+  assert.equal(expanded[1].event_starts_at, "2027-01-08T15:30:00.000Z");
+  assert.equal(expanded[1].slug, "the-silliest-show-tonight-by-improv-lore-20270108");
+  assert.equal(expanded[2].event_starts_at, "2027-01-13T14:30:00.000Z");
+  assert.equal(
+    expanded[2].title,
+    "Make Friends with the Stage: Open Stage Jam by Improv Lore",
+    "History templates must prefer District's current title"
+  );
+  assert.equal(expanded[2].tags[1], "jam");
+  console.log("  ✓ District multi-date show expansion verified.");
 
   console.log("\n✅ All Ingestion & Schema Tests Passed Successfully!");
 }

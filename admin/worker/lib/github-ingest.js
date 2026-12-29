@@ -9,6 +9,15 @@ export async function dispatchIngest(env, publishSite = false) {
     );
   }
 
+  let previousRunId = null;
+  try {
+    const prev = await getIngestStatus(env);
+    previousRunId = prev.runId ?? null;
+  } catch {
+    // Non-fatal: we still fall back to timestamp comparison when polling.
+  }
+
+  const dispatchedAt = new Date().toISOString();
   const res = await fetch(
     `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW_ID}/dispatches`,
     {
@@ -31,10 +40,10 @@ export async function dispatchIngest(env, publishSite = false) {
     throw new Error(`GitHub dispatch failed (${res.status}): ${errorText}`);
   }
 
-  return { ok: true, dispatchedAt: new Date().toISOString() };
+  return { ok: true, dispatchedAt, previousRunId };
 }
 
-export async function getIngestStatus(env) {
+export async function getIngestStatus(env, { previousRunId = null, since = null } = {}) {
   const token = env.GH_TOKEN || env.GITHUB_TOKEN;
   if (!token) {
     return { ok: false, error: "GH_TOKEN not configured" };
@@ -59,7 +68,24 @@ export async function getIngestStatus(env) {
   const data = await res.json();
   const latestRun = data.workflow_runs?.[0];
   if (!latestRun) {
-    return { ok: true, status: "idle", latestRun: null };
+    return { ok: true, status: since ? "queued" : "idle", latestRun: null };
+  }
+
+  const sinceMs = since ? Date.parse(since) : NaN;
+  const createdMs = Date.parse(latestRun.created_at);
+  const isStaleRun =
+    (previousRunId !== null && String(latestRun.id) === String(previousRunId)) ||
+    (!Number.isNaN(sinceMs) && !Number.isNaN(createdMs) && createdMs < sinceMs - 5000);
+
+  if (isStaleRun) {
+    return {
+      ok: true,
+      runId: latestRun.id,
+      status: "queued",
+      waitingForNewRun: true,
+      createdAt: latestRun.created_at,
+      updatedAt: latestRun.updated_at,
+    };
   }
 
   return {
@@ -72,4 +98,3 @@ export async function getIngestStatus(env) {
     htmlUrl: latestRun.html_url,
   };
 }
-

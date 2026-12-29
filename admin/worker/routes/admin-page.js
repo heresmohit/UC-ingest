@@ -533,17 +533,20 @@ const PAGE = `<!doctype html>
 
   <div class="controls-bar">
     <div class="tabs">
-      <button class="tab-btn active" data-tab="upcoming">
-        Upcoming <span class="badge-count" id="count-upcoming">0</span>
+      <button class="tab-btn active" data-tab="live">
+        Live <span class="badge-count" id="count-live">0</span>
+      </button>
+      <button class="tab-btn" data-tab="hidden">
+        Hidden <span class="badge-count" id="count-hidden">0</span>
+      </button>
+      <button class="tab-btn" data-tab="cancelled">
+        Cancelled <span class="badge-count" id="count-cancelled">0</span>
       </button>
       <button class="tab-btn" data-tab="review">
         Needs Review <span class="badge-count" id="count-review">0</span>
       </button>
       <button class="tab-btn" data-tab="past">
-        Past Archive <span class="badge-count" id="count-past">0</span>
-      </button>
-      <button class="tab-btn" data-tab="disabled">
-        Disabled <span class="badge-count" id="count-disabled">0</span>
+        Past <span class="badge-count" id="count-past">0</span>
       </button>
       <button class="tab-btn" data-tab="all">
         All <span class="badge-count" id="count-all">0</span>
@@ -634,24 +637,14 @@ const PAGE = `<!doctype html>
         <textarea id="edit-full-content" class="form-textarea" rows="4" placeholder="Full details..."></textarea>
       </div>
 
-      <div class="form-row" style="background:var(--bg-page); padding:0.6rem 0.8rem; border-radius:6px; border:1px solid var(--border);">
+      <div class="form-row" style="background:var(--bg-page); padding:0.65rem 0.85rem; border-radius:6px; border:1px solid var(--border); align-items:center;">
         <div class="form-group">
-          <label class="form-label">Visibility</label>
-          <label class="switch-container" style="margin-top:0.3rem;">
-            <label class="switch">
-              <input type="checkbox" id="edit-enabled">
-              <span class="slider"></span>
-            </label>
-            <span id="edit-enabled-label">Live on website</span>
-          </label>
+          <label class="form-label" for="edit-status">Event Status</label>
+          <select id="edit-status" class="form-select"></select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="edit-occurrence-status">History Status</label>
-          <select id="edit-occurrence-status" class="form-select" style="margin-top:0.2rem;">
-            <option value="">Default (Upcoming)</option>
-            <option value="occurred">Occurred</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          <span class="form-label">Website Visibility</span>
+          <span id="edit-visibility-note" class="form-hint" style="font-size:0.8rem;"></span>
         </div>
       </div>
     </div>
@@ -662,6 +655,68 @@ const PAGE = `<!doctype html>
         <button class="btn btn-outline" id="btn-save-event">Save to Database</button>
         <button class="btn btn-primary" id="btn-save-and-publish">Save &amp; Publish</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Repeat Event Modal -->
+<div class="modal-backdrop" id="repeat-modal">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title">Repeat Event</h2>
+        <div style="font-size:0.75rem; color:var(--text-muted);" id="repeat-source-summary"></div>
+      </div>
+      <button class="modal-close" onclick="closeRepeatModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg-page); padding:0.75rem; border-radius:6px; border:1px solid var(--border); display:flex; flex-direction:column; gap:0.65rem;">
+        <div class="form-label">Quick Schedule Generator</div>
+        <div style="display:grid; grid-template-columns:1.3fr 1.2fr 0.7fr auto; gap:0.5rem; align-items:end;">
+          <div class="form-group">
+            <label class="form-label" for="repeat-gen-start">First Date</label>
+            <input type="date" id="repeat-gen-start" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="repeat-gen-freq">Frequency</label>
+            <select id="repeat-gen-freq" class="form-select">
+              <option value="7">Weekly</option>
+              <option value="14">Biweekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="repeat-gen-count">Count</label>
+            <input type="number" id="repeat-gen-count" class="form-input" min="1" max="12" value="4">
+          </div>
+          <button class="btn btn-outline" type="button" id="btn-repeat-generate" style="height:33px;">Add</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="repeat-single-date">Or Add a Specific Date</label>
+        <div style="display:flex; gap:0.5rem;">
+          <input type="date" id="repeat-single-date" class="form-input" style="flex:1;">
+          <button class="btn btn-outline" type="button" id="btn-repeat-add-one">Add Date</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Dates to Create (<span id="repeat-date-count">0</span>)</span>
+          <button class="btn btn-outline btn-sm" type="button" id="btn-repeat-clear" style="font-size:0.7rem; padding:0.15rem 0.45rem;">Clear</button>
+        </div>
+        <div id="repeat-dates-list" style="display:flex; flex-direction:column; gap:0.35rem; max-height:220px; overflow-y:auto;"></div>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.8rem; color:var(--text-secondary); cursor:pointer;">
+        <input type="checkbox" id="repeat-hidden">
+        Create as Hidden (draft — won't show on website until enabled)
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeRepeatModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-repeat" disabled>Create Dates</button>
     </div>
   </div>
 </div>
@@ -692,10 +747,12 @@ const PAGE = `<!doctype html>
 <script>
 let state = {
   events: [],
-  currentTab: "upcoming",
+  currentTab: "live",
   searchQuery: "",
   editingEventId: null,
   deletingEventId: null,
+  repeatingEventId: null,
+  repeatDates: [], // array of "YYYY-MM-DD" strings in local time
 };
 
 async function api(path, opts = {}) {
@@ -796,17 +853,22 @@ async function loadData() {
   }
 }
 
-function updateCounts() {
-  const up = state.events.filter(e => !e.is_past && e.enabled).length;
-  // Only future events can be in Needs Review
-  const rev = state.events.filter(e => !e.is_past && e.pending_source_update && Object.keys(e.pending_source_update).length > 0).length;
-  const past = state.events.filter(e => e.is_past).length;
-  const dis = state.events.filter(e => !e.enabled).length;
+function hasPendingReview(ev) {
+  return !ev.is_past && ev.pending_source_update && Object.keys(ev.pending_source_update).length > 0;
+}
 
-  document.getElementById("count-upcoming").textContent = up;
+function updateCounts() {
+  const live = state.events.filter(e => e.status === "live").length;
+  const hidden = state.events.filter(e => e.status === "hidden").length;
+  const cancelled = state.events.filter(e => e.status === "cancelled").length;
+  const rev = state.events.filter(hasPendingReview).length;
+  const past = state.events.filter(e => e.is_past && e.status !== "cancelled").length;
+
+  document.getElementById("count-live").textContent = live;
+  document.getElementById("count-hidden").textContent = hidden;
+  document.getElementById("count-cancelled").textContent = cancelled;
   document.getElementById("count-review").textContent = rev;
   document.getElementById("count-past").textContent = past;
-  document.getElementById("count-disabled").textContent = dis;
   document.getElementById("count-all").textContent = state.events.length;
 }
 
@@ -823,20 +885,47 @@ function getFilteredEvents() {
       if (!match) return false;
     }
 
-    if (state.currentTab === "upcoming") {
-      return !ev.is_past && ev.enabled;
-    }
-    if (state.currentTab === "review") {
-      return !ev.is_past && ev.pending_source_update && Object.keys(ev.pending_source_update).length > 0;
-    }
-    if (state.currentTab === "past") {
-      return ev.is_past;
-    }
-    if (state.currentTab === "disabled") {
-      return !ev.enabled;
-    }
+    if (state.currentTab === "live") return ev.status === "live";
+    if (state.currentTab === "hidden") return ev.status === "hidden";
+    if (state.currentTab === "cancelled") return ev.status === "cancelled";
+    if (state.currentTab === "review") return hasPendingReview(ev);
+    if (state.currentTab === "past") return ev.is_past && ev.status !== "cancelled";
     return true;
   });
+}
+
+function renderStatusBadge(ev) {
+  if (ev.status === "live") {
+    return ev.timing === "ongoing"
+      ? '<span class="badge badge-upcoming">Ongoing</span>'
+      : '<span class="badge badge-upcoming">Live</span>';
+  }
+  if (ev.status === "hidden") return '<span class="badge badge-disabled">Hidden</span>';
+  if (ev.status === "cancelled") return '<span class="badge badge-cancelled">Cancelled</span>';
+  if (ev.status === "past_hidden") return '<span class="badge badge-disabled">Hidden (Past)</span>';
+  return '<span class="badge badge-past">Occurred</span>';
+}
+
+function renderQuickActions(ev) {
+  if (ev.status === "live") {
+    return '<button class="btn btn-outline btn-sm" data-status-id="' + ev.id + '" data-status-set="hidden">Hide</button>' +
+      '<button class="btn btn-outline btn-sm" data-status-id="' + ev.id + '" data-status-set="cancelled" style="color:var(--status-red);">Cancel</button>';
+  }
+  if (ev.status === "hidden") {
+    return '<button class="btn btn-outline btn-sm" data-status-id="' + ev.id + '" data-status-set="live">Show</button>' +
+      '<button class="btn btn-outline btn-sm" data-status-id="' + ev.id + '" data-status-set="cancelled" style="color:var(--status-red);">Cancel</button>';
+  }
+  if (ev.status === "cancelled") {
+    const restoreTarget = ev.is_past ? "occurred" : "live";
+    const restoreLabel = ev.is_past ? "Mark Occurred" : "Restore";
+    return '<button class="btn btn-outline btn-sm" data-status-id="' + ev.id + '" data-status-set="' + restoreTarget + '">' + restoreLabel + '</button>';
+  }
+  // Past non-cancelled: compact occurrence selector
+  return '<select class="form-select" style="width:auto; padding:0.25rem 0.45rem; font-size:0.75rem;" data-status-select="' + ev.id + '">' +
+    '<option value="occurred"' + (ev.status === "occurred" ? " selected" : "") + '>Occurred</option>' +
+    '<option value="past_hidden"' + (ev.status === "past_hidden" ? " selected" : "") + '>Hidden</option>' +
+    '<option value="cancelled"' + (ev.status === "cancelled" ? " selected" : "") + '>Cancelled</option>' +
+  '</select>';
 }
 
 function render() {
@@ -845,7 +934,9 @@ function render() {
 
   if (filtered.length === 0) {
     let emptyMsg = "No events found.";
-    if (state.currentTab === "upcoming") emptyMsg = "No upcoming events scheduled.";
+    if (state.currentTab === "live") emptyMsg = "No live upcoming events.";
+    if (state.currentTab === "hidden") emptyMsg = "No hidden upcoming events.";
+    if (state.currentTab === "cancelled") emptyMsg = "No cancelled events.";
     if (state.currentTab === "review") emptyMsg = "No events need review. Everything is synced.";
     if (state.searchQuery) emptyMsg = 'No events match "' + escapeHtml(state.searchQuery) + '".';
 
@@ -854,19 +945,10 @@ function render() {
   }
 
   container.innerHTML = filtered.map(ev => {
-    // Only future events show update available
-    const hasDiff = !ev.is_past && ev.pending_source_update && Object.keys(ev.pending_source_update).length > 0;
-    const cardClasses = ["event-card", !ev.enabled ? "disabled" : "", ev.is_past ? "past" : ""].filter(Boolean).join(" ");
-
-    let statusBadge = '<span class="badge badge-upcoming">Upcoming</span>';
-    if (!ev.enabled) {
-      statusBadge = '<span class="badge badge-disabled">Disabled</span>';
-    } else if (ev.occurrence_status === "cancelled") {
-      statusBadge = '<span class="badge badge-cancelled">Cancelled</span>';
-    } else if (ev.is_past) {
-      statusBadge = '<span class="badge badge-past">Occurred</span>';
-    }
-
+    const hasDiff = hasPendingReview(ev);
+    const isDimmed = ev.status === "hidden" || ev.status === "cancelled" || ev.status === "past_hidden";
+    const cardClasses = ["event-card", isDimmed ? "disabled" : "", ev.is_past ? "past" : ""].filter(Boolean).join(" ");
+    const statusBadge = renderStatusBadge(ev);
     const diffBadge = hasDiff ? '<span class="badge badge-diff">Update Available</span>' : '';
     const tagsHtml = (ev.tags || []).map(t => '<span class="badge badge-tag">' + escapeHtml(t) + '</span>').join(" ");
     const dateFormatted = formatISTDate(ev.event_starts_at);
@@ -897,12 +979,8 @@ function render() {
         '</div>' +
       '</div>' +
       '<div class="event-actions">' +
-        '<label class="switch-container">' +
-          '<label class="switch">' +
-            '<input type="checkbox" class="toggle-enabled" data-id="' + ev.id + '"' + (ev.enabled ? ' checked' : '') + '>' +
-            '<span class="slider"></span>' +
-          '</label>' +
-        '</label>' +
+        renderQuickActions(ev) +
+        '<button class="btn btn-outline btn-sm" onclick="openRepeatModal(' + ev.id + ')" title="Repeat on multiple dates">Repeat</button>' +
         '<button class="btn btn-outline btn-sm" onclick="openEditModal(' + ev.id + ')">Edit</button>' +
         '<button class="btn btn-outline btn-sm" onclick="openDeleteModal(' + ev.id + ')" title="Delete" style="color:var(--status-red);">✕</button>' +
       '</div>' +
@@ -972,16 +1050,31 @@ async function pullFromSources() {
     showToast("Ingest started on GitHub Actions", "info");
 
     const startTime = Date.now();
+    const statusParams = new URLSearchParams();
+    if (res.previousRunId != null) statusParams.set("previousRunId", String(res.previousRunId));
+    if (res.dispatchedAt) statusParams.set("since", res.dispatchedAt);
+    const statusUrl = "/api/admin/pull/status" + (statusParams.toString() ? "?" + statusParams.toString() : "");
+
     clearInterval(pullPollTimer);
     pullPollTimer = setInterval(async () => {
+      const elapsed = Math.round((Date.now() - startTime) / 1000);
+      if (elapsed > 180) {
+        clearInterval(pullPollTimer);
+        btn.disabled = false;
+        btn.textContent = origText;
+        statusText.textContent = "Timed out waiting for GitHub Actions. Check logs.";
+        showToast("Pull status timed out", "error");
+        return;
+      }
       try {
-        const st = await api("/api/admin/pull/status");
+        const st = await api(statusUrl);
         if (st.htmlUrl) {
           statusLink.href = st.htmlUrl;
           statusLink.style.display = "inline";
         }
-        const elapsed = Math.round((Date.now() - startTime) / 1000);
-        if (st.status === "in_progress" || st.status === "queued") {
+        if (st.waitingForNewRun) {
+          statusText.textContent = "Waiting for GitHub Actions run to start... (" + elapsed + "s)";
+        } else if (st.status === "in_progress" || st.status === "queued") {
           statusText.textContent = "Ingesting events from blr.today & Underline Center (" + elapsed + "s, " + st.status + ")";
         } else if (st.status === "completed") {
           clearInterval(pullPollTimer);
@@ -1010,28 +1103,86 @@ async function pullFromSources() {
 }
 document.getElementById("btn-pull").addEventListener("click", pullFromSources);
 
-document.getElementById("events-container").addEventListener("change", async (e) => {
-  if (e.target.classList.contains("toggle-enabled")) {
-    const id = Number(e.target.dataset.id);
-    const enabled = e.target.checked;
-    try {
-      await api("/api/admin/events/" + id, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      });
-      const ev = state.events.find(x => x.id === id);
-      if (ev) ev.enabled = enabled;
-      updateCounts();
-      render();
-      document.getElementById("publish-banner").classList.add("show");
-      showToast(enabled ? "Enabled" : "Disabled", "info");
-    } catch (err) {
-      e.target.checked = !enabled;
-      showToast("Update failed: " + err.message, "error");
-    }
+async function setEventStatus(id, newStatus) {
+  try {
+    await api("/api/admin/events/" + id, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: newStatus }),
+    });
+    document.getElementById("publish-banner").classList.add("show");
+    const labels = {
+      live: "Set to Live",
+      hidden: "Hidden from website",
+      cancelled: "Marked Cancelled & hidden",
+      occurred: "Marked Occurred",
+      past_hidden: "Marked Hidden (Past)",
+    };
+    showToast(labels[newStatus] || "Updated", "info");
+    await loadData();
+  } catch (err) {
+    showToast("Update failed: " + err.message, "error");
+    await loadData();
   }
+}
+
+document.getElementById("events-container").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-status-id]");
+  if (!btn) return;
+  setEventStatus(Number(btn.dataset.statusId), btn.dataset.statusSet);
 });
+
+document.getElementById("events-container").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-status-select]");
+  if (!sel) return;
+  setEventStatus(Number(sel.dataset.statusSelect), sel.value);
+});
+
+function populateModalStatusOptions(isPast, currentStatus) {
+  const sel = document.getElementById("edit-status");
+  if (isPast) {
+    sel.innerHTML =
+      '<option value="occurred">Occurred (ran as scheduled)</option>' +
+      '<option value="past_hidden">Hidden (never published)</option>' +
+      '<option value="cancelled">Cancelled (did not happen)</option>';
+    sel.value = currentStatus === "cancelled" ? "cancelled" : (currentStatus === "past_hidden" ? "past_hidden" : "occurred");
+  } else {
+    sel.innerHTML =
+      '<option value="live">Live (shown on website)</option>' +
+      '<option value="hidden">Hidden (draft — not on website)</option>' +
+      '<option value="cancelled">Cancelled (hidden from website)</option>';
+    sel.value = currentStatus === "cancelled" ? "cancelled" : (currentStatus === "hidden" ? "hidden" : "live");
+  }
+  updateVisibilityNote();
+}
+
+function updateVisibilityNote() {
+  const status = document.getElementById("edit-status").value;
+  const note = document.getElementById("edit-visibility-note");
+  if (status === "live") {
+    note.textContent = "Shown on improvlore.com once published.";
+    note.style.color = "var(--status-green)";
+  } else if (status === "cancelled") {
+    note.textContent = "Hidden from improvlore.com (cancelled).";
+    note.style.color = "var(--status-red)";
+  } else if (status === "hidden") {
+    note.textContent = "Hidden from improvlore.com (draft).";
+    note.style.color = "var(--status-amber)";
+  } else {
+    note.textContent = "Past event — archived, not shown in upcoming listings.";
+    note.style.color = "var(--text-muted)";
+  }
+}
+
+document.getElementById("edit-status").addEventListener("change", updateVisibilityNote);
+
+function computeModalIsPast() {
+  const startsAt = fromLocalDatetimeInput(document.getElementById("edit-starts").value);
+  const endsAt = fromLocalDatetimeInput(document.getElementById("edit-ends").value);
+  const ref = endsAt || startsAt;
+  if (!ref) return false;
+  return new Date(ref).getTime() < Date.now();
+}
 
 function openEditModal(id) {
   const ev = state.events.find(x => x.id === id);
@@ -1054,8 +1205,7 @@ function openEditModal(id) {
   document.getElementById("edit-image-url").value = ev.image_url || "";
   document.getElementById("edit-excerpt").value = ev.excerpt || "";
   document.getElementById("edit-full-content").value = ev.full_content || "";
-  document.getElementById("edit-enabled").checked = !!ev.enabled;
-  document.getElementById("edit-occurrence-status").value = ev.occurrence_status || "";
+  populateModalStatusOptions(ev.is_past, ev.status);
 
   updateImagePreview(ev.image_url);
 
@@ -1073,9 +1223,9 @@ function openEditModal(id) {
       '</div>' +
       diffKeys.map(k =>
         '<div class="diff-field-row">' +
-          '<span class="diff-field-name">' + k + ':</span>' +
+          '<span class="diff-field-name">' + escapeHtml(k) + ':</span>' +
           '<span class="diff-field-val">' + escapeHtml(String(diffs[k])) + '</span>' +
-          '<button class="btn btn-outline btn-sm" style="font-size:0.7rem; padding:0.1rem 0.35rem;" onclick="acceptSourceField(\\'' + k + '\\', ' + JSON.stringify(diffs[k]).replace(/"/g, '&quot;') + ')">Apply</button>' +
+          '<button class="btn btn-outline btn-sm" style="font-size:0.7rem; padding:0.1rem 0.35rem;" data-accept-id="' + ev.id + '" data-accept-field="' + escapeHtml(k) + '">Apply</button>' +
         '</div>'
       ).join("");
   } else {
@@ -1108,10 +1258,12 @@ document.getElementById("edit-image-url").addEventListener("input", (e) => updat
 document.getElementById("edit-starts").addEventListener("input", (e) => {
   const iso = fromLocalDatetimeInput(e.target.value);
   document.getElementById("edit-starts-hint").textContent = iso ? formatISTDate(iso) : "";
+  populateModalStatusOptions(computeModalIsPast(), document.getElementById("edit-status").value);
 });
 document.getElementById("edit-ends").addEventListener("input", (e) => {
   const iso = fromLocalDatetimeInput(e.target.value);
   document.getElementById("edit-ends-hint").textContent = iso ? formatISTDate(iso) : "";
+  populateModalStatusOptions(computeModalIsPast(), document.getElementById("edit-status").value);
 });
 
 window.acceptSourceField = function(key, val) {
@@ -1148,6 +1300,16 @@ window.acceptAllSourceFields = function(id) {
   showToast("All source fields applied", "success");
 };
 
+document.getElementById("modal-diff-box").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-accept-field]");
+  if (!btn) return;
+  const id = Number(btn.dataset.acceptId);
+  const key = btn.dataset.acceptField;
+  const ev = state.events.find(x => x.id === id);
+  if (!ev || !ev.pending_source_update || !(key in ev.pending_source_update)) return;
+  window.acceptSourceField(key, ev.pending_source_update[key]);
+});
+
 async function saveEvent(andPublish = false) {
   if (!state.editingEventId) return;
   const id = state.editingEventId;
@@ -1168,8 +1330,7 @@ async function saveEvent(andPublish = false) {
     image_url: document.getElementById("edit-image-url").value.trim(),
     excerpt: document.getElementById("edit-excerpt").value.trim(),
     full_content: document.getElementById("edit-full-content").value.trim(),
-    enabled: document.getElementById("edit-enabled").checked,
-    occurrence_status: document.getElementById("edit-occurrence-status").value || null,
+    status: document.getElementById("edit-status").value,
   };
 
   const btn = document.getElementById(andPublish ? "btn-save-and-publish" : "btn-save-event");
@@ -1236,6 +1397,169 @@ document.getElementById("btn-confirm-delete").addEventListener("click", async ()
   } finally {
     btn.disabled = false;
     btn.textContent = "Delete";
+  }
+});
+
+// Repeat Event Modal
+function toDateInputValue(d) {
+  const pad = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+
+function buildOccurrenceFromDate(sourceEv, dateStr) {
+  const srcStart = new Date(sourceEv.event_starts_at);
+  const srcEnd = sourceEv.event_ends_at ? new Date(sourceEv.event_ends_at) : null;
+  const durationMs = srcEnd && !isNaN(srcEnd.getTime()) && srcEnd > srcStart ? srcEnd - srcStart : 0;
+
+  const parts = dateStr.split("-").map(Number);
+  const nextStart = new Date(parts[0], parts[1] - 1, parts[2], srcStart.getHours(), srcStart.getMinutes(), 0, 0);
+  const nextEnd = durationMs > 0 ? new Date(nextStart.getTime() + durationMs) : null;
+  return {
+    event_starts_at: nextStart.toISOString(),
+    event_ends_at: nextEnd ? nextEnd.toISOString() : null,
+  };
+}
+
+function repeatDateExists(sourceEv, startsIso) {
+  const dayKey = String(startsIso || "").slice(0, 10);
+  return state.events.some(
+    e => e.normalized_title === sourceEv.normalized_title && String(e.event_starts_at || "").slice(0, 10) === dayKey
+  );
+}
+
+function renderRepeatDates() {
+  const ev = state.events.find(x => x.id === state.repeatingEventId);
+  const listEl = document.getElementById("repeat-dates-list");
+  const countEl = document.getElementById("repeat-date-count");
+  const confirmBtn = document.getElementById("btn-confirm-repeat");
+  if (!ev) return;
+
+  const sorted = [...new Set(state.repeatDates)].sort();
+  state.repeatDates = sorted;
+
+  let newCount = 0;
+  if (sorted.length === 0) {
+    listEl.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:0.5rem; border:1px dashed var(--border); border-radius:5px; text-align:center;">No dates added yet. Use the generator or pick a date above.</div>';
+  } else {
+    listEl.innerHTML = sorted.map(dateStr => {
+      const occ = buildOccurrenceFromDate(ev, dateStr);
+      const exists = repeatDateExists(ev, occ.event_starts_at);
+      if (!exists) newCount++;
+      return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; background:var(--bg-page); border:1px solid var(--border); border-radius:5px; padding:0.35rem 0.6rem; font-size:0.8rem;' + (exists ? ' opacity:0.6;' : '') + '">' +
+        '<span>' + escapeHtml(formatISTDate(occ.event_starts_at)) + (exists ? ' <span class="badge badge-disabled">Already exists</span>' : '') + '</span>' +
+        '<button type="button" class="btn btn-outline btn-sm" style="padding:0.1rem 0.4rem; font-size:0.72rem;" data-remove-repeat-date="' + escapeHtml(dateStr) + '">✕</button>' +
+      '</div>';
+    }).join("");
+  }
+
+  countEl.textContent = String(newCount);
+  confirmBtn.disabled = newCount === 0;
+  confirmBtn.textContent = newCount === 1 ? "Create 1 Date" : "Create " + newCount + " Dates";
+}
+
+function openRepeatModal(id) {
+  const ev = state.events.find(x => x.id === id);
+  if (!ev) return;
+
+  state.repeatingEventId = id;
+  state.repeatDates = [];
+
+  const srcStart = new Date(ev.event_starts_at);
+  const srcEnd = ev.event_ends_at ? new Date(ev.event_ends_at) : null;
+  const durMin = srcEnd && !isNaN(srcEnd.getTime()) && srcEnd > srcStart ? Math.round((srcEnd - srcStart) / 60000) : 0;
+  document.getElementById("repeat-source-summary").textContent =
+    (ev.title || "Untitled") + " · " + formatISTDate(ev.event_starts_at) + (durMin ? " (" + durMin + " min)" : "");
+
+  // Default first generated date to +7 days from the source event
+  const nextWeek = new Date(srcStart);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  document.getElementById("repeat-gen-start").value = toDateInputValue(nextWeek);
+  document.getElementById("repeat-gen-freq").value = "7";
+  document.getElementById("repeat-gen-count").value = "4";
+  document.getElementById("repeat-single-date").value = "";
+  document.getElementById("repeat-hidden").checked = false;
+
+  renderRepeatDates();
+  document.getElementById("repeat-modal").classList.add("open");
+}
+
+function closeRepeatModal() {
+  document.getElementById("repeat-modal").classList.remove("open");
+  state.repeatingEventId = null;
+  state.repeatDates = [];
+}
+
+document.getElementById("btn-repeat-generate").addEventListener("click", () => {
+  const startVal = document.getElementById("repeat-gen-start").value;
+  const freq = document.getElementById("repeat-gen-freq").value;
+  const count = Math.max(1, Math.min(12, Number(document.getElementById("repeat-gen-count").value) || 1));
+  if (!startVal) return showToast("Pick a first date", "error");
+
+  const parts = startVal.split("-").map(Number);
+  const cur = new Date(parts[0], parts[1] - 1, parts[2]);
+  for (let i = 0; i < count; i++) {
+    state.repeatDates.push(toDateInputValue(cur));
+    if (freq === "monthly") {
+      cur.setMonth(cur.getMonth() + 1);
+    } else {
+      cur.setDate(cur.getDate() + Number(freq));
+    }
+  }
+  renderRepeatDates();
+});
+
+document.getElementById("btn-repeat-add-one").addEventListener("click", () => {
+  const val = document.getElementById("repeat-single-date").value;
+  if (!val) return showToast("Pick a date to add", "error");
+  state.repeatDates.push(val);
+  document.getElementById("repeat-single-date").value = "";
+  renderRepeatDates();
+});
+
+document.getElementById("btn-repeat-clear").addEventListener("click", () => {
+  state.repeatDates = [];
+  renderRepeatDates();
+});
+
+document.getElementById("repeat-dates-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-repeat-date]");
+  if (!btn) return;
+  const target = btn.dataset.removeRepeatDate;
+  state.repeatDates = state.repeatDates.filter(d => d !== target);
+  renderRepeatDates();
+});
+
+document.getElementById("btn-confirm-repeat").addEventListener("click", async () => {
+  const id = state.repeatingEventId;
+  const ev = state.events.find(x => x.id === id);
+  if (!ev || state.repeatDates.length === 0) return;
+
+  const dates = state.repeatDates
+    .map(d => buildOccurrenceFromDate(ev, d))
+    .filter(occ => !repeatDateExists(ev, occ.event_starts_at));
+  if (dates.length === 0) return;
+
+  const enabled = !document.getElementById("repeat-hidden").checked;
+  const btn = document.getElementById("btn-confirm-repeat");
+  btn.disabled = true;
+  btn.textContent = "Creating…";
+
+  try {
+    const res = await api("/api/admin/events/" + id + "/repeat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dates, enabled }),
+    });
+    const createdN = res?.created?.length ?? 0;
+    const skippedN = res?.skipped?.length ?? 0;
+    const msg = "Created " + createdN + " event" + (createdN === 1 ? "" : "s") + (skippedN ? " (" + skippedN + " skipped)" : "");
+    showToast(msg, "success");
+    closeRepeatModal();
+    document.getElementById("publish-banner").classList.add("show");
+    await loadData();
+  } catch (err) {
+    showToast("Repeat failed: " + err.message, "error");
+    renderRepeatDates();
   }
 });
 

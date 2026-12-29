@@ -290,7 +290,10 @@ export function extractBlrTodayEvents(dbPath = DEFAULT_DB_PATH, { filterFuture =
     .prepare(
       `SELECT id, url, event_json FROM events
        WHERE event_json LIKE '%improv lore%' COLLATE NOCASE
-          OR event_json LIKE '%improvlore%' COLLATE NOCASE`
+          OR event_json LIKE '%improvlore%' COLLATE NOCASE
+          OR event_json LIKE '%improv-lore%' COLLATE NOCASE
+          OR url LIKE '%improv-lore%' COLLATE NOCASE
+          OR url LIKE '%improvlore%' COLLATE NOCASE`
     )
     .all();
 
@@ -397,21 +400,16 @@ export function extractBlrTodayEvents(dbPath = DEFAULT_DB_PATH, { filterFuture =
   // Sort by event_starts_at ascending
   mergedEvents.sort((a, b) => new Date(a.event_starts_at) - new Date(b.event_starts_at));
 
-  // Count base slugs to format unique slugs
-  const slugCounts = new Map();
-  for (const ev of mergedEvents) {
-    slugCounts.set(ev.base_slug, (slugCounts.get(ev.base_slug) || 0) + 1);
-  }
-
+  // Always include the occurrence date stamp in generated slugs so recurring
+  // shows never collide with past occurrences stored in D1.
   const seenSlugs = new Set();
   const finalEvents = mergedEvents.map((ev) => {
-    let slug = ev.base_slug;
-    if (seenSlugs.has(slug) || (slugCounts.get(ev.base_slug) || 0) > 1) {
-      // Multiple occurrences of the same show title: append date stamp
-      const dateStamp = ev.event_starts_at.slice(0, 10).replace(/-/g, "");
-      if (seenSlugs.has(slug)) {
-        slug = `${ev.base_slug}-${dateStamp}`;
-      }
+    const dateStamp = ev.event_starts_at.slice(0, 10).replace(/-/g, "");
+    const base = ev.base_slug || "event";
+    let slug = base.endsWith(`-${dateStamp}`) ? base : `${base}-${dateStamp}`;
+    let n = 2;
+    while (seenSlugs.has(slug)) {
+      slug = `${base}-${dateStamp}-${n++}`;
     }
     seenSlugs.add(slug);
 

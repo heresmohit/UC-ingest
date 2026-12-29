@@ -1,5 +1,5 @@
 import { handleAdminPage } from "./routes/admin-page.js";
-import { handleListEvents, handlePatchEvent, handleDeleteEvent } from "./routes/api-events.js";
+import { handleListEvents, handlePatchEvent, handleDeleteEvent, handleRepeatEvent } from "./routes/api-events.js";
 import { handlePatchCommunity } from "./routes/api-communities.js";
 import { handlePublicFeed } from "./routes/public-feed.js";
 import { getCommunityState } from "./lib/queries.js";
@@ -62,7 +62,9 @@ export default {
       if (!requireAdmin(request, env)) return new Response("Unauthorized", { status: 401 });
       if (request.method === "GET") {
         try {
-          const status = await getIngestStatus(env);
+          const previousRunId = url.searchParams.get("previousRunId");
+          const since = url.searchParams.get("since");
+          const status = await getIngestStatus(env, { previousRunId, since });
           return new Response(JSON.stringify(status), {
             headers: { "content-type": "application/json" },
           });
@@ -78,6 +80,12 @@ export default {
     if (pathname === "/api/admin/events") {
       if (!requireAdmin(request, env)) return new Response("Unauthorized", { status: 401 });
       if (request.method === "GET") return handleListEvents(request, env);
+    }
+
+    const repeatMatch = pathname.match(/^\/api\/admin\/events\/(\d+)\/repeat$/);
+    if (repeatMatch) {
+      if (!requireAdmin(request, env)) return new Response("Unauthorized", { status: 401 });
+      if (request.method === "POST") return handleRepeatEvent(request, env, Number(repeatMatch[1]));
     }
 
     const eventMatch = pathname.match(/^\/api\/admin\/events\/(\d+)$/);
